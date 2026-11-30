@@ -1,4 +1,4 @@
-/* TH2 v0.3.0-DEV. Hai nhóm RS, tỷ lệ 1:1 theo xác suất (Bernoulli 0,5). Logic kiểm thử được bằng Node. Không ghi dữ liệu lên server. */
+/* TH2 v0.4.0-DEV. Hai nhóm RS, tỷ lệ 1:1 theo xác suất (Bernoulli 0,5). Logic kiểm thử được bằng Node. Không ghi dữ liệu lên server. */
 (function (root, factory) {
 'use strict';
 const moduleValue = factory();
@@ -7,6 +7,7 @@ root.TH2_RANDOM = moduleValue;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
 'use strict';
 const ARMS = Object.freeze(['HUMAN', 'AI']);
+const STATUSES = Object.freeze(['NOT_OPEN', 'OPEN', 'CLOSED']);
 const RS_CODE = Object.freeze({ HUMAN: 0, AI: 1 });
 const FIELD_KEYS = Object.freeze(['runId', 'rsAssign', 'mode', 'formVersion']);
 const ENTRY_RE = /^entry\.\d+$/;
@@ -29,6 +30,13 @@ throw new Error('mode phải là PILOT hoặc PRODUCTION.');
 }
 if (config.dataMode !== 'TEST' && config.dataMode !== 'LIVE') {
 throw new Error('dataMode phải là TEST hoặc LIVE.');
+}
+if (!STATUSES.includes(config.status)) {
+throw new Error('status phải là NOT_OPEN, OPEN hoặc CLOSED.');
+}
+const t = config.text || {};
+for (const k of ['organization', 'contact']) {
+if (t[k] !== undefined && (typeof t[k] !== 'string' || t[k].length > 300)) throw new Error('text.' + k + ' không hợp lệ.');
 }
 if (!/^[A-Za-z0-9._-]{1,32}$/.test(config.version || '')) {
 throw new Error('version không hợp lệ.');
@@ -72,5 +80,5 @@ for (const k of FIELD_KEYS) u.searchParams.set(item.fields[k], values[k]);
 return u.href;
 }
 
-return { ARMS, RS_CODE, FIELD_KEYS, drawArm, validateConfig, makeFormUrl };
+return { ARMS, STATUSES, RS_CODE, FIELD_KEYS, drawArm, validateConfig, makeFormUrl };
 });
