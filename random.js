@@ -1,77 +1,76 @@
-/* Logic có thể kiểm thử riêng bằng Node. Không ghi dữ liệu lên server. */
+/* TH2 v0.3.0-DEV. Hai nhóm RS, tỷ lệ 1:1 theo xác suất (Bernoulli 0,5). Logic kiểm thử được bằng Node. Không ghi dữ liệu lên server. */
 (function (root, factory) {
-  'use strict';
-  const moduleValue = factory();
-  if (typeof module !== 'undefined' && module.exports) module.exports = moduleValue;
-  root.TH2_RANDOM = moduleValue;
+'use strict';
+const moduleValue = factory();
+if (typeof module !== 'undefined' && module.exports) module.exports = moduleValue;
+root.TH2_RANDOM = moduleValue;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
-  'use strict';
-  const GROUPS = Object.freeze(['G1', 'G2', 'G3', 'G4']);
-  const ENTRY_RE = /^entry\.\d+$/;
-  const SOURCE_RE = /^[a-zA-Z0-9_-]{1,32}$/;
+'use strict';
+const ARMS = Object.freeze(['HUMAN', 'AI']);
+const RS_CODE = Object.freeze({ HUMAN: 0, AI: 1 });
+const FIELD_KEYS = Object.freeze(['runId', 'rsAssign', 'mode', 'formVersion']);
+const ENTRY_RE = /^entry\.\d+$/;
 
-  function drawGroup(cryptoAPI) {
-    if (!cryptoAPI || typeof cryptoAPI.getRandomValues !== 'function') {
-      throw new Error('Trình duyệt không hỗ trợ sinh số ngẫu nhiên an toàn.');
-    }
-    const a = new Uint32Array(1);
-    cryptoAPI.getRandomValues(a);
-    return GROUPS[a[0] & 3]; // 4 chia hết cho 2^32: không có sai lệch modulo.
-  }
+function drawArm(cryptoAPI) {
+if (!cryptoAPI || typeof cryptoAPI.getRandomValues !== 'function') {
+throw new Error('Trình duyệt không hỗ trợ sinh số ngẫu nhiên an toàn.');
+}
+const a = new Uint32Array(1);
+cryptoAPI.getRandomValues(a);
+return ARMS[a[0] & 1]; // 2 chia hết 2^32: không có sai lệch modulo.
+}
 
-  function safeSource(input) {
-    const s = String(input || '').trim();
-    return SOURCE_RE.test(s) ? s : 'khong_ro';
-  }
+function validateConfig(config) {
+if (!config || !/^[A-Za-z0-9_-]{4,64}$/.test(config.studyKey || '')) {
+throw new Error('studyKey không hợp lệ.');
+}
+if (config.mode !== 'PILOT' && config.mode !== 'PRODUCTION') {
+throw new Error('mode phải là PILOT hoặc PRODUCTION.');
+}
+if (config.dataMode !== 'TEST' && config.dataMode !== 'LIVE') {
+throw new Error('dataMode phải là TEST hoặc LIVE.');
+}
+if (!/^[A-Za-z0-9._-]{1,32}$/.test(config.version || '')) {
+throw new Error('version không hợp lệ.');
+}
+const uniqueUrls = new Set();
+const uniqueIds = new Set();
+for (const arm of ARMS) {
+const item = config.forms && config.forms[arm];
+if (!item || !item.url) throw new Error('Chưa điền link Form cho nhóm ' + arm + '.');
+let url;
+try { url = new URL(item.url); } catch (e) { throw new Error('Link Form của ' + arm + ' không hợp lệ.'); }
+if (url.protocol !== 'https:' || url.hostname !== 'docs.google.com' || !/^\/forms\/d\/e\/[^/]+\/viewform\/?$/.test(url.pathname)) {
+throw new Error('Form ' + arm + ' cần URL đầy đủ dạng https://docs.google.com/forms/d/e/.../viewform.');
+}
+const canonical = url.origin + url.pathname;
+if (uniqueUrls.has(canonical)) throw new Error('Hai nhóm đang dùng cùng một Form: ' + arm + '.');
+uniqueUrls.add(canonical);
+const fields = item.fields || {};
+for (const k of FIELD_KEYS) {
+if (!ENTRY_RE.test(fields[k] || '')) throw new Error('Cần đủ bốn entry ID kỹ thuật của ' + arm + '.');
+}
+const ids = FIELD_KEYS.map(k => fields[k]);
+if (new Set(ids).size !== ids.length) throw new Error('Các trường prefill của ' + arm + ' bị trùng entry ID.');
+ids.forEach(x => uniqueIds.add(x));
+}
+return true;
+}
 
-  function validateConfig(config) {
-    if (!config || !/^[A-Za-z0-9_-]{4,64}$/.test(config.studyKey || '')) {
-      throw new Error('studyKey không hợp lệ.');
-    }
-    if (config.mode !== 'PILOT' && config.mode !== 'PRODUCTION') {
-      throw new Error('mode phải là PILOT hoặc PRODUCTION.');
-    }
-    const uniqueUrls = new Set();
-    for (const g of GROUPS) {
-      const item = config.forms && config.forms[g];
-      if (!item || !item.url) throw new Error('Chưa điền link Form cho ' + g + '.');
-      let url;
-      try { url = new URL(item.url); } catch (e) { throw new Error('Link Form của ' + g + ' không hợp lệ.'); }
-      if (url.protocol !== 'https:' || url.hostname !== 'docs.google.com' || !/^\/forms\/d\/(?:e\/)?[^/]+\/viewform\/?$/.test(url.pathname)) {
-        throw new Error('Form ' + g + ' cần URL đầy đủ dạng https://docs.google.com/forms/d/e/.../viewform.');
-      }
-      const canonical = url.origin + url.pathname;
-      if (uniqueUrls.has(canonical)) throw new Error('Hai nhóm đang dùng cùng một Form: ' + g + '.');
-      uniqueUrls.add(canonical);
-      const fields = item.fields || {};
-      if (!['participantId','source','startedAt'].every(k => ENTRY_RE.test(fields[k] || ''))) throw new Error('Cần đủ ba entry ID kỹ thuật của ' + g + '.');
-      const nonEmpty = Object.values(fields).filter(Boolean);
-      if (nonEmpty.some(x => !ENTRY_RE.test(x))) {
-        throw new Error('Mã prefill Google Forms phải có dạng entry.123456.');
-      }
-      if (new Set(nonEmpty).size !== nonEmpty.length) {
-        throw new Error('Các trường prefill của ' + g + ' bị trùng entry ID.');
-      }
-    }
-    return true;
-  }
+function makeFormUrl(config, assignment) {
+validateConfig(config);
+if (!assignment || !ARMS.includes(assignment.arm)) throw new Error('Nhóm không hợp lệ.');
+const item = config.forms[assignment.arm];
+const u = new URL(item.url);
+const values = {
+runId: assignment.participantId,
+rsAssign: String(RS_CODE[assignment.arm]),
+mode: config.dataMode,
+formVersion: config.version
+};
+for (const k of FIELD_KEYS) u.searchParams.set(item.fields[k], values[k]);
+return u.href;
+}
 
-  function makeFormUrl(config, assignment) {
-    validateConfig(config);
-    if (!GROUPS.includes(assignment.group)) throw new Error('Nhóm không hợp lệ.');
-    const item = config.forms[assignment.group];
-    const u = new URL(item.url);
-    const fields = item.fields || {};
-    const values = {
-      participantId: assignment.participantId,
-      source: assignment.source,
-      startedAt: assignment.assignedAt
-    };
-    for (const [key, value] of Object.entries(values)) {
-      if (fields[key]) u.searchParams.set(fields[key], value);
-    }
-    return u.href;
-  }
-
-  return { GROUPS, drawGroup, safeSource, validateConfig, makeFormUrl };
+return { ARMS, RS_CODE, FIELD_KEYS, drawArm, validateConfig, makeFormUrl };
 });
