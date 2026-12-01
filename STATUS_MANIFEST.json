@@ -1,11 +1,10 @@
 {
-  "version": "0.4.0-DEV",
-  "branch": "dev/two-group-randomizer",
-  "status": "DEV_NOT_LAUNCHED",
+  "version": "1.0.0",
+  "status": "PRE_LAUNCH_NOT_OPEN",
   "gatewayState": "NOT_OPEN",
-  "mergedToMain": false,
   "officialCollection": false,
-  "dataMode": "TEST",
+  "dataMode": "LIVE",
+  "mode": "PRODUCTION",
   "randomization": "Bernoulli 0.5, client-side, Human=0 / AI=1",
   "target": {
     "validSamples": 400,
@@ -14,8 +13,8 @@
   "publicUi": "neutral invitation, mobile-first, three states (NOT_OPEN, OPEN, CLOSED)",
   "pendingBeforeLaunch": [
     "supervisor approval of BI2-BI3 and academic content",
-    "research unit, contact, measured duration, retention policy and withdrawal limits",
-    "Vietnamese closed-form message and clean Form copies decision",
-    "GPT launch gate"
+    "research unit, contact, measured duration, retention policy and withdrawal limits (consent text)",
+    "GPT launch gate",
+    "explicit decision to switch status from NOT_OPEN to OPEN"
   ]
 }
