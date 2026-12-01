@@ -1,4 +1,4 @@
-/* TH2 v0.4.0-DEV. Hai nhóm RS, tỷ lệ 1:1 theo xác suất (Bernoulli 0,5). Logic kiểm thử được bằng Node. Không ghi dữ liệu lên server. */
+/* TH2 gateway (random.js). Hai nhóm RS, tỷ lệ 1:1 theo xác suất (Bernoulli 0,5). Logic kiểm thử được bằng Node. Không ghi dữ liệu lên server. */
 (function (root, factory) {
 'use strict';
 const moduleValue = factory();
@@ -33,6 +33,20 @@ throw new Error('dataMode phải là TEST hoặc LIVE.');
 }
 if (!STATUSES.includes(config.status)) {
 throw new Error('status phải là NOT_OPEN, OPEN hoặc CLOSED.');
+}
+// Quy tắc an toàn: PRODUCTION chỉ đi với LIVE và ngược lại; không bao giờ mở (OPEN) khi dataMode không phải LIVE ở PRODUCTION.
+if (config.mode === 'PRODUCTION' && config.dataMode !== 'LIVE') {
+throw new Error('PRODUCTION yêu cầu dataMode = LIVE (không mở/không chuẩn bị mở khi đang là TEST).');
+}
+if (config.dataMode === 'LIVE' && config.mode !== 'PRODUCTION') {
+throw new Error('dataMode = LIVE chỉ hợp lệ khi mode = PRODUCTION.');
+}
+if (config.mode === 'PRODUCTION') {
+if (!/^\d+\.\d+\.\d+$/.test(config.version || '')) throw new Error('PRODUCTION cần version dạng X.Y.Z, không có hậu tố DEV/TEST.');
+if (!/^TH2-PROD-[A-Za-z0-9_-]{1,52}$/.test(config.studyKey || '') || /TEST|PILOT|DEV/i.test(config.studyKey)) throw new Error('PRODUCTION cần studyKey bắt đầu bằng TH2-PROD- và không chứa TEST/PILOT/DEV.');
+}
+if (config.status === 'OPEN' && config.mode === 'PRODUCTION' && config.dataMode !== 'LIVE') {
+throw new Error('Từ chối mở: status OPEN nhưng dataMode không phải LIVE.');
 }
 const t = config.text || {};
 for (const k of ['organization', 'contact']) {
